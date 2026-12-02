@@ -200,8 +200,24 @@ function speak(text) {
     speechSynthesis.speak(u);
   } catch (e) { toast('朗读失败'); }
 }
-function speakItem() { const it = items[idx]; if (it) speak(it.speak || it.char); }
+function speakItem() { const it = items[idx]; if (it) playItem(it); }
 function speakText(t) { speak(t); }
+
+/* ---------- 音频文件（有则优先，没有则退回设备语音） ---------- */
+const audioCache = {};
+function playAudio(url) {
+  try {
+    const a = audioCache[url] || (audioCache[url] = new Audio(url));
+    a.currentTime = 0;
+    if (TTS_OK) { try { speechSynthesis.cancel(); } catch (e) {} }
+    a.play().catch(() => {});
+  } catch (e) { speak(''); }
+}
+function playItem(it) {
+  if (it && it.audio) return playAudio(it.audio);
+  speak(it ? (it.speak || it.char) : '');
+}
+function playAny(url, text) { if (url) playAudio(url); else speak(text); }
 
 /* ---------- 视图切换 ---------- */
 function showView(v) {
@@ -269,7 +285,7 @@ async function record(r) {
   const it = items[idx]; if (!it) return;
   advancing = true;
   showFeedback(it, r);
-  if (autoSpeak) speak(it.speak || it.char);   // 必须在点击事件里同步调用，iOS 才会出声
+  if (autoSpeak) playItem(it);   // 必须在点击事件里同步调用，iOS 才会出声
   try {
     await api('/api/record', { method: 'POST', body: JSON.stringify({ item_id: it.id, result: r }) });
   } catch (e) {
@@ -370,7 +386,7 @@ function mastery(s) {
       const x = s.groups.find(y => y.group === g);
       const v = x && x.latest_base !== null && x.latest_base !== undefined ? x.latest_base : null;
       const tip = v === null ? '还没练过' : `最近一次：${LABELS[v]}（第${x.latest_base_day}天）· 近3天秒答率 ${x.recent_rate ?? '—'}%`;
-      return `<button class="mchip ${v === null ? '' : CLS[v]}" title="${esc(tip)}" data-speak="${esc(x ? x.speak : '')}" onclick="speakText(this.dataset.speak)">${esc(g)}</button>`;
+      return `<button class="mchip ${v === null ? '' : CLS[v]}" title="${esc(tip)}" data-audio="${esc(x ? (x.audio || '') : '')}" data-speak="${esc(x ? x.speak : '')}" onclick="playAny(this.dataset.audio, this.dataset.speak)">${esc(g)}</button>`;
     }).join('');
     return `<div class="sec-title">${name}</div><div class="chips">${chips}</div>`;
   };

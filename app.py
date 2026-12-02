@@ -28,6 +28,25 @@ DB_PATH = os.environ.get("DB_PATH", str(BASE_DIR / "db" / "pinyin.db"))
 Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
 TZ = ZoneInfo(os.environ.get("TZ", "Asia/Shanghai"))
 
+# 读音音频：优先挂载目录里的家长录音（db/audio/），其次用随仓库附带的（static/audio/）
+AUDIO_USER = Path(DB_PATH).parent / "audio"
+AUDIO_BUILTIN = STATIC_DIR / "audio"
+AUDIO_EXTS = (".mp3", ".m4a", ".wav", ".ogg")
+
+
+def audio_alias(group: str) -> str:
+    """文件名只用 ASCII：ü 写作 v（üe → ve）。"""
+    return group.replace("ü", "v")
+
+
+def find_audio(group: str):
+    alias = audio_alias(group)
+    for folder in (AUDIO_USER, AUDIO_BUILTIN):
+        for ext in AUDIO_EXTS:
+            if (folder / f"{alias}{ext}").exists():
+                return f"/audio/{alias}{ext}"
+    return None
+
 RESULT_LABELS = {0: "错", 1: "想一会", 2: "秒答"}
 RESULT_KEYS = {0: "wrong", 1: "slow", 2: "ok"}
 TARGET_GROUPS = ["ie", "üe", "er", "ye", "yue", "yuan", "yin", "yun", "ying"]
@@ -139,6 +158,20 @@ def manifest():
     return FileResponse(STATIC_DIR / "manifest.json", media_type="application/manifest+json")
 
 
+@app.get("/audio/{name}")
+def audio(name: str):
+    """读音文件：先找家长录音目录，再找仓库自带的。"""
+    alias = Path(name).stem
+    ext = Path(name).suffix.lower()
+    if ext not in AUDIO_EXTS or not alias.isascii() or "/" in name or "\\" in name:
+        raise HTTPException(404, "没有这个音频")
+    for folder in (AUDIO_USER, AUDIO_BUILTIN):
+        p = folder / f"{alias}{ext}"
+        if p.exists():
+            return FileResponse(p)
+    raise HTTPException(404, "没有这个音频")
+
+
 @app.get("/api/plan")
 def plan():
     """整个计划：每天标题、总题数、已完成数、秒答/想一会/错。"""
@@ -166,7 +199,12 @@ def day(day: int):
         rows = conn.execute(ITEM_QUERY + ' WHERE i.day = ? ORDER BY i."order"', (day,)).fetchall()
     if not rows:
         raise HTTPException(404, "没有这一天")
-    return [dict(r) for r in rows]
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["audio"] = find_audio(d["grp"]) if d["kind"] == "base" else None
+        out.append(d)
+    return out
 
 
 @app.post("/api/record")
@@ -217,13 +255,14 @@ def stats():
         d["total"] += 1
         g = groups.setdefault(r["grp"], {
             "group": r["grp"], "total": 0, "done": 0, "ok": 0,
-            "by_day": {}, "errors": [], "speak": "", "kind": "word",
+            "by_day": {}, "errors": [], "speak": "", "audio": None, "kind": "word",
             "latest_base": None, "latest_base_day": None,
         })
         g["total"] += 1
         if r["kind"] == "base":
             g["kind"] = "base"
             g["speak"] = r["speak"]
+            g["audio"] = find_audio(r["grp"])
             if r["first_result"] is not None and (g["latest_base_day"] is None or r["day"] >= g["latest_base_day"]):
                 g["latest_base"], g["latest_base_day"] = r["first_result"], r["day"]
         if r["first_result"] is None:
