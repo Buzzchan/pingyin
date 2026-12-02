@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="拼音小练">
+<meta name="theme-color" content="#fff7e8">
+<link rel="manifest" href="/manifest.json">
+<title>拼音小练</title>
+<style>
+:root{
+  --bg:#fff7e8; --card:#fff; --ink:#2d2a26; --muted:#8b8378; --line:#efe6d6;
+  --green:#3fae6a; --amber:#e6a23c; --red:#e5533d; --accent:#2f6f8f;
+  --radius:22px; --shadow:0 6px 24px rgba(80,60,30,.08);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;touch-action:manipulation}
+body{min-height:100dvh;display:flex;flex-direction:column;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;padding:0}
+header{padding:calc(14px + env(safe-area-inset-top)) 18px 6px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.brand{font-weight:700;font-size:20px;letter-spacing:.5px}
+.sub{color:var(--muted);font-size:14px}
+.togs{display:flex;gap:8px;margin-top:2px}
+.tog{border:1.5px solid var(--line);border-radius:99px;padding:6px 12px;background:#fff;color:var(--muted);font-size:13px;font-weight:600}
+.tog.on{color:var(--accent);border-color:var(--accent);background:#eef6fa}
+#daybar{display:flex;gap:8px;overflow-x:auto;padding:6px 18px 10px;scrollbar-width:none}
+#daybar::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;min-width:40px;height:40px;padding:0 10px;border-radius:14px;background:#fff;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:var(--muted)}
+.chip b{font-weight:600;color:var(--ink)}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:#ddd}
+.chip.partial .dot{background:var(--amber)}
+.chip.done .dot{background:var(--green)}
+.chip.active{border-color:var(--accent);background:#eef6fa;color:var(--accent)}
+main{flex:1;padding:8px 18px 18px;max-width:760px;width:100%;margin:0 auto}
+.card{position:relative;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:34px 20px 26px;text-align:center;user-select:none;-webkit-user-select:none;transition:outline-color .15s;outline:6px solid transparent}
+.card.fb-ok{outline-color:var(--green)}
+.card.fb-slow{outline-color:var(--amber)}
+.card.fb-no{outline-color:var(--red)}
+.spk{position:absolute;top:12px;right:12px;border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font-size:14px;color:var(--accent);font-weight:600}
+.pinyin{font-size:clamp(88px,24vw,190px);line-height:1.15;font-weight:600;letter-spacing:.02em;color:var(--ink)}
+.hint{font-size:clamp(30px,7vw,48px);color:var(--muted);margin-top:16px;min-height:1.4em}
+.hint b{font-weight:500;font-size:.62em;margin-left:10px;vertical-align:middle}
+.hint .fb-label{display:inline-block;font-size:15px;font-weight:700;padding:5px 12px;border-radius:99px;color:#fff;margin-right:10px;vertical-align:middle}
+.fb-ok .fb-label{background:var(--green)}
+.fb-slow .fb-label{background:var(--amber)}
+.fb-no .fb-label{background:var(--red)}
+.hint .fb-text{font-size:.6em;color:var(--ink);vertical-align:middle}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;margin-top:12px;gap:10px}
+.meta span:last-child{text-align:right}
+.progress{height:8px;background:#f1e9db;border-radius:99px;overflow:hidden;margin:10px 0 18px}
+.progress i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .25s}
+.buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.res{height:78px;border-radius:20px;font-size:24px;font-weight:700;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.12);transition:transform .05s}
+.res:active{transform:scale(.96)}
+.res.ok{background:var(--green)}
+.res.slow{background:var(--amber)}
+.res.no{background:var(--red)}
+.small{color:var(--muted);font-size:13px;text-align:center;margin-top:12px;line-height:1.5}
+h2{font-size:18px;margin:20px 0 10px}
+.summary h2,.stat h2:first-child{margin-top:4px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:6px}
+.kpi{background:#fff;border-radius:18px;padding:14px 8px;box-shadow:var(--shadow);text-align:center}
+.kpi b{display:block;font-size:28px;line-height:1.2}
+.kpi span{color:var(--muted);font-size:13px}
+.list{background:#fff;border-radius:18px;box-shadow:var(--shadow);padding:4px 16px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.row:last-child{border-bottom:0}
+.row .py{font-size:22px;font-weight:600;min-width:64px}
+.row .ch{color:var(--muted);font-size:14px}
+.row .sp{flex:1}
+.badge{font-size:13px;font-weight:700;padding:5px 10px;border-radius:99px;color:#fff;white-space:nowrap}
+.badge.ok{background:var(--green)}
+.badge.slow{background:var(--amber)}
+.badge.no{background:var(--red)}
+.arrow{color:#bbb;margin:0 -4px}
+.row input{flex-basis:100%;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;background:#fafafa;color:var(--ink)}
+.actions{display:flex;gap:12px;margin-top:18px}
+.btn{flex:1;height:52px;border-radius:16px;font-size:16px;font-weight:600;background:#fff;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.danger{color:var(--red)}
+.stat table{width:100%;border-collapse:collapse;background:#fff;border-radius:16px;overflow:hidden;box-shadow:var(--shadow);font-size:14px}
+.stat th,.stat td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}
+.stat th{color:var(--muted);font-weight:600;font-size:13px;white-space:nowrap}
+.stat tr:last-child td{border-bottom:0}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.heat td{text-align:center;padding:6px 4px}
+.heat td.c{width:26px;height:26px;border-radius:7px;padding:0}
+.c.ok{background:var(--green)}
+.c.slow{background:var(--amber)}
+.c.no{background:var(--red)}
+.c.none{background:#f3ece0}
+.bar{height:8px;background:#f1e9db;border-radius:99px;overflow:hidden;min-width:90px}
+.bar i{display:block;height:100%;background:var(--green);border-radius:99px}
+.ok-tag{color:var(--green);font-weight:700}
+.warn-tag{color:var(--amber);font-weight:600}
+.chart{background:#fff;border-radius:16px;box-shadow:var(--shadow);padding:12px 8px 4px}
+.legend{color:var(--muted);font-size:12px;margin:-4px 0 0 4px}
+.mastery{background:#fff;border-radius:16px;box-shadow:var(--shadow);padding:12px 14px 14px}
+.sec-title{font-size:13px;color:var(--muted);margin:8px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.mchip{min-width:46px;height:40px;padding:0 12px;border-radius:12px;font-size:17px;font-weight:700;color:#fff;background:#f3ece0;color:#a89f92}
+.mchip.ok{background:var(--green);color:#fff}
+.mchip.slow{background:var(--amber);color:#fff}
+.mchip.no{background:var(--red);color:#fff}
+nav.tabbar{position:fixed;left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:rgba(255,255,255,.92);backdrop-filter:blur(10px);display:flex;border-top:1px solid var(--line);z-index:5}
+nav.tabbar button{flex:1;font-size:16px;color:var(--muted);font-weight:600}
+nav.tabbar button.active{color:var(--accent)}
+[hidden]{display:none !important}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:rgba(45,42,38,.92);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;white-space:nowrap}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand">拼音小练</div>
+    <div class="sub" id="sub">加载中…</div>
+  </div>
+  <div class="togs">
+    <button class="tog" id="togChar" onclick="toggleChar()" title="题卡上显示/隐藏汉字">汉字</button>
+    <button class="tog" id="togSpeak" onclick="toggleSpeak()" title="答完后自动朗读正确读音">读音</button>
+  </div>
+</header>
+<nav id="daybar"></nav>
+
+<main>
+  <!-- ===== 视图：练习 ===== -->
+  <section id="view-practice">
+    <div class="card" id="card" onclick="advance()">
+      <button class="spk" id="spk" onclick="event.stopPropagation();speakItem()" hidden>🔊 听一听</button>
+      <div class="pinyin" id="pinyin">-</div>
+      <div class="hint" id="hint"></div>
+    </div>
+    <div class="meta"><span id="progress">0 / 0</span><span id="daytitle"></span></div>
+    <div class="progress"><i id="bar" style="width:0%"></i></div>
+    <div class="buttons">
+      <button class="res ok" onclick="record(2)">秒答</button>
+      <button class="res slow" onclick="record(1)">想一会</button>
+      <button class="res no" onclick="record(0)">错</button>
+    </div>
+    <div class="small">不用想就读对 → 秒答；犹豫或提示后读对 → 想一会；读错 → 错<br>点完会朗读正确读音，1.5 秒后自动下一题（点题卡可立即跳过）</div>
+  </section>
+
+  <!-- ===== 视图：当日小结 ===== -->
+  <section id="view-summary" class="summary" hidden></section>
+
+  <!-- ===== 视图：统计 ===== -->
+  <section id="view-stats" class="stat" hidden></section>
+</main>
+
+<nav class="tabbar">
+  <button data-view="practice" class="active" onclick="showView('practice')">练习</button>
+  <button data-view="stats" onclick="showView('stats')">统计</button>
+</nav>
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const LABELS = ['错', '想一会', '秒答'];
+const CLS = ['no', 'slow', 'ok'];
+const PAIRS = ['üan', 'in', 'ün', 'ing'];
+let plan = [], curDay = null, curTitle = '', items = [], idx = 0;
+let showChar = localStorage.getItem('py_showChar') === '1';
+let autoSpeak = localStorage.getItem('py_autoSpeak') !== '0';
+let voices = [], fbTimer = null, advancing = false;
+const TTS_OK = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(path, opt) {
+  const r = await fetch(path, opt ? { headers: { 'Content-Type': 'application/json' }, ...opt } : undefined);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+/* ---------- 语音 ---------- */
+function loadVoices() { try { voices = speechSynthesis.getVoices() || []; } catch (e) { voices = []; } }
+if (TTS_OK) {
+  loadVoices();
+  if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', loadVoices);
+  // iOS 需要一次用户手势来解锁语音
+  const unlock = () => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} document.removeEventListener('pointerdown', unlock); };
+  document.addEventListener('pointerdown', unlock);
+}
+function speak(text) {
+  if (!text) return;
+  if (!TTS_OK) return toast('这个浏览器不支持语音朗读');
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN'; u.rate = 0.8;
+    const v = voices.find(v => /^zh[-_]CN/i.test(v.lang || '')) || voices.find(v => /^zh/i.test(v.lang || ''));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) { toast('朗读失败'); }
+}
+function speakItem() { const it = items[idx]; if (it) speak(it.speak || it.char); }
+function speakText(t) { speak(t); }
+
+/* ---------- 视图切换 ---------- */
+function showView(v) {
+  document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== 'view-' + v);
+  const tab = v === 'summary' ? 'practice' : v;
+  document.querySelectorAll('nav.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.view === tab));
+  if (v === 'stats') loadStats();
+}
+
+/* ---------- 计划 / 日期条 ---------- */
+function renderDaybar() {
+  const bar = $('#daybar'); bar.innerHTML = '';
+  plan.forEach(d => {
+    const b = document.createElement('button');
+    b.className = 'chip ' + (d.done === 0 ? '' : d.done < d.total ? 'partial' : 'done') + (d.day === curDay ? ' active' : '');
+    b.innerHTML = `<b>${d.day}</b><span class="dot"></span>`;
+    b.title = `第${d.day}天 · ${d.title || ''}`;
+    b.onclick = () => selectDay(d.day);
+    bar.appendChild(b);
+  });
+}
+async function refreshPlan() {
+  plan = await api('/api/plan');
+  const done = plan.filter(d => d.done > 0).length;
+  $('#sub').textContent = plan.length ? `${plan.length} 天计划 · 已练 ${done} 天` : '';
+  renderDaybar();
+}
+function pickDay() {
+  const next = plan.find(d => d.done < d.total);
+  return next ? next.day : (plan.length ? plan[plan.length - 1].day : 1);
+}
+async function init() {
+  await refreshPlan();
+  await selectDay(pickDay());
+}
+async function selectDay(n) {
+  curDay = n; renderDaybar();
+  items = await api('/api/day/' + n);
+  const p = plan.find(x => x.day === n) || {};
+  curTitle = p.title || '';
+  const firstOpen = items.findIndex(i => i.first_result === null);
+  idx = firstOpen < 0 ? 0 : firstOpen;
+  $('#daytitle').textContent = `第${n}天 · ${curTitle}`;
+  if (items.every(i => i.first_result !== null)) return showSummary();
+  showView('practice'); renderCard();
+}
+
+/* ---------- 练习 ---------- */
+function renderCard() {
+  const it = items[idx];
+  if (!it) return showSummary();
+  $('#card').className = 'card';
+  $('#pinyin').textContent = it.pinyin;
+  const parts = [];
+  if (it.emoji) parts.push(it.emoji);
+  if (showChar && it.char) parts.push(`<b>${esc(it.char)}</b>`);
+  $('#hint').innerHTML = parts.join(' ');
+  $('#hint').style.visibility = parts.length ? 'visible' : 'hidden';
+  $('#spk').hidden = !TTS_OK;
+  $('#progress').textContent = `${idx + 1} / ${items.length}`;
+  $('#bar').style.width = (idx / items.length * 100) + '%';
+}
+async function record(r) {
+  if (advancing) return;
+  const it = items[idx]; if (!it) return;
+  advancing = true;
+  showFeedback(it, r);
+  if (autoSpeak) speak(it.speak || it.char);   // 必须在点击事件里同步调用，iOS 才会出声
+  try {
+    await api('/api/record', { method: 'POST', body: JSON.stringify({ item_id: it.id, result: r }) });
+  } catch (e) {
+    advancing = false; renderCard(); return toast('保存失败，请再点一次');
+  }
+  if (it.first_result === null) it.first_result = r;
+  it.last_result = r; it.attempts = (it.attempts || 0) + 1;
+  fbTimer = setTimeout(advance, 1400);
+}
+function showFeedback(it, r) {
+  $('#card').className = 'card fb-' + CLS[r];
+  const label = r === 2 ? '✓ 秒答' : r === 1 ? '想一会' : '✗ 再读一次';
+  const word = it.kind === 'word' ? `${it.pinyin} · ${it.char}` : `${it.pinyin}（${it.speak}）`;
+  $('#hint').innerHTML = `<span class="fb-label">${label}</span><span class="fb-text">读作 ${esc(word)}</span>`;
+  $('#hint').style.visibility = 'visible';
+  $('#spk').hidden = true;
+}
+function advance() {
+  if (!advancing) return;
+  advancing = false; clearTimeout(fbTimer);
+  idx++; renderCard();
+}
+function toggleChar() {
+  showChar = !showChar;
+  localStorage.setItem('py_showChar', showChar ? '1' : '0');
+  $('#togChar').classList.toggle('on', showChar);
+  if (!advancing) renderCard();
+}
+function toggleSpeak() {
+  autoSpeak = !autoSpeak;
+  localStorage.setItem('py_autoSpeak', autoSpeak ? '1' : '0');
+  $('#togSpeak').classList.toggle('on', autoSpeak);
+  toast(autoSpeak ? '答完自动朗读：开' : '答完自动朗读：关');
+}
+
+/* ---------- 当日小结 ---------- */
+function showSummary() {
+  const c = [0, 0, 0];
+  items.forEach(i => c[i.first_result]++);
+  const rate = Math.round(c[2] / items.length * 100);
+  const rows = items.map(i => {
+    const f = i.first_result, l = i.last_result;
+    let badge = `<span class="badge ${CLS[l]}">${LABELS[l]}</span>`;
+    if (f !== l) badge = `<span class="badge ${CLS[f]}">${LABELS[f]}</span><span class="arrow">→</span>${badge}`;
+    const note = l === 0
+      ? `<input placeholder="读成 / 写成什么？（可选）" value="${esc(i.note)}" onchange="saveNote(${i.id}, this.value)">`
+      : '';
+    const label = i.kind === 'word' ? `${esc(i.pinyin)} <span class="ch" style="margin-left:6px">${esc(i.char)}</span>` : esc(i.pinyin);
+    return `<div class="row"><span class="py">${label}</span><span class="sp"></span>${badge}${note}</div>`;
+  }).join('');
+  $('#view-summary').innerHTML = `
+    <h2>第${curDay}天 · ${esc(curTitle)} <span style="font-weight:400;color:var(--muted);font-size:14px">已完成</span></h2>
+    <div class="kpis">
+      <div class="kpi"><b>${rate}%</b><span>秒答率</span></div>
+      <div class="kpi"><b style="color:var(--green)">${c[2]}</b><span>秒答</span></div>
+      <div class="kpi"><b style="color:var(--red)">${c[0]}</b><span>错</span></div>
+    </div>
+    <div class="list">${rows}</div>
+    <div class="actions">
+      <button class="btn" onclick="rePractice()">再练一遍</button>
+      <button class="btn primary" onclick="nextDay()">${curDay < plan.length ? '下一天 →' : '完成 ✓'}</button>
+    </div>
+    <div class="small">“再练一遍”会覆盖本题的最新结果，首次结果仍保留在统计里。</div>`;
+  showView('summary');
+  refreshPlan();
+}
+async function saveNote(id, note) {
+  try {
+    await api('/api/note', { method: 'POST', body: JSON.stringify({ item_id: id, note }) });
+    const it = items.find(i => i.id === id); if (it) it.note = note;
+  } catch (e) { toast('备注保存失败'); }
+}
+function rePractice() { idx = 0; showView('practice'); renderCard(); }
+function nextDay() {
+  if (curDay < plan.length) selectDay(curDay + 1);
+  else { toast('全部计划完成！'); }
+}
+
+/* ---------- 统计 ---------- */
+function lineChart(days) {
+  const d = days.filter(x => x.done > 0);
+  if (!d.length) return '<div style="padding:28px;text-align:center;color:#bbb">还没有数据</div>';
+  const W = 600, H = 160, L = 34, R = 14, T = 18, B = 26;
+  const n = d.length;
+  const x = i => n === 1 ? (L + W - R) / 2 : L + (W - L - R) * i / (n - 1);
+  const y = v => T + (H - T - B) * (1 - v / 100);
+  const pts = d.map((pt, i) => [x(i), y(pt.rate)]);
+  const grid = [0, 50, 100].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#eee"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#aaa">${v}</text>`).join('');
+  const poly = pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
+  const circles = pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#2f6f8f"/>`).join('');
+  const labels = d.map((pt, i) => `<text x="${x(i)}" y="${y(pt.rate) - 10}" text-anchor="middle" font-size="12" fill="#2f6f8f">${pt.rate}</text><text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#aaa">${pt.day}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">${grid}<polyline points="${poly}" fill="none" stroke="#2f6f8f" stroke-width="2.5"/>${circles}${labels}</svg>`;
+}
+function mastery(s) {
+  const cat = s.catalog;
+  const sec = (name, list) => {
+    const chips = list.map(g => {
+      const x = s.groups.find(y => y.group === g);
+      const v = x && x.latest_base !== null && x.latest_base !== undefined ? x.latest_base : null;
+      const tip = v === null ? '还没练过' : `最近一次：${LABELS[v]}（第${x.latest_base_day}天）· 近3天秒答率 ${x.recent_rate ?? '—'}%`;
+      return `<button class="mchip ${v === null ? '' : CLS[v]}" title="${esc(tip)}" data-speak="${esc(x ? x.speak : '')}" onclick="speakText(this.dataset.speak)">${esc(g)}</button>`;
+    }).join('');
+    return `<div class="sec-title">${name}</div><div class="chips">${chips}</div>`;
+  };
+  return `<div class="mastery">
+    <div class="sec-title" style="margin-top:0">颜色 = 该拼音单独出现时最近一次的结果 · 点一下可以听读音</div>
+    <div class="chips" style="margin-bottom:6px">
+      <span class="mchip ok">秒答</span><span class="mchip slow">想一会</span><span class="mchip no">错</span><span class="mchip">未练</span>
+    </div>
+    ${sec('声母（23）', cat.initials)}${sec('韵母（24）', cat.finals)}${sec('整体认读音节（16）', cat.whole)}
+  </div>`;
+}
+function renderStats(s) {
+  const days = s.days;
+  const targets = s.catalog.targets;
+  const practiced = days.filter(d => d.done > 0).length;
+  const allDone = days.reduce((a, d) => a + d.done, 0);
+  const allOk = days.reduce((a, d) => a + d.ok, 0);
+  const today = days.find(d => d.day === curDay) || {};
+
+  const targetRows = targets.map(t => {
+    const g = s.groups.find(x => x.group === t);
+    const rate = g && g.recent_rate !== null ? g.recent_rate : null;
+    const status = rate === null ? '<span style="color:#bbb">未练</span>'
+      : rate >= 90 ? '<span class="ok-tag">已过关 ✓</span>'
+      : `<span class="warn-tag">巩固中</span>`;
+    return `<tr><td><b>${t}</b></td><td>${rate === null ? '—' : rate + '%'}</td><td><div class="bar"><i style="width:${rate || 0}%"></i></div></td><td>${status}</td></tr>`;
+  }).join('');
+
+  const focus = targets.concat(PAIRS);
+  const heatGroups = s.groups.filter(g => focus.includes(g.group));
+  const head = `<tr><th>项目</th>${days.map(d => `<th style="text-align:center">${d.day}</th>`).join('')}</tr>`;
+  const heatRows = heatGroups.map(g => {
+    const cells = days.map(d => {
+      const v = g.by_day[d.day];
+      return `<td class="c ${v === undefined ? 'none' : CLS[v]}" title="第${d.day}天 ${v === undefined ? '' : LABELS[v]}"></td>`;
+    }).join('');
+    return `<tr><td><b>${g.group}</b></td>${cells}</tr>`;
+  }).join('');
+
+  const errors = s.groups.flatMap(g => g.errors.map(e => ({ ...e, group: g.group }))).sort((a, b) => a.day - b.day);
+  const errRows = errors.length
+    ? errors.map(e => `<div class="row"><span class="py">${esc(e.pinyin)}</span><span class="ch">${esc(e.char)}</span><span class="sp"></span><span class="badge ${CLS[e.last]}">${e.last === 0 ? '仍错' : '已改对'}</span><span class="ch">第${e.day}天${e.note ? ' · ' + esc(e.note) : ''}</span></div>`).join('')
+    : '<div class="row"><span class="ch">还没有错题记录</span></div>';
+
+  return `
+    <h2>总览</h2>
+    <div class="kpis">
+      <div class="kpi"><b>${practiced}</b><span>已练天数</span></div>
+      <div class="kpi"><b>${allDone ? Math.round(allOk / allDone * 100) : 0}%</b><span>累计秒答率</span></div>
+      <div class="kpi"><b>${today.done ? today.rate + '%' : '—'}</b><span>第 ${curDay} 天秒答率</span></div>
+    </div>
+    <h2>全部拼音掌握图</h2>
+    ${mastery(s)}
+    <h2>每日秒答率</h2>
+    <div class="chart">${lineChart(days)}<div class="legend">横轴 = 第几天 · 纵轴 = 秒答率 %</div></div>
+    <h2>9 个重点项 · 最近 3 天秒答率</h2>
+    <div class="scroll"><table><tr><th>项目</th><th>近3天</th><th>进度</th><th>状态（≥90% 过关）</th></tr>${targetRows}</table></div>
+    <h2>热力图 <span style="font-weight:400;color:var(--muted);font-size:12px">绿=秒答 黄=想一会 红=错</span></h2>
+    <div class="scroll"><table class="heat">${head}${heatRows}</table></div>
+    <h2>错题记录</h2>
+    <div class="list">${errRows}</div>
+    <h2>数据</h2>
+    <div class="actions">
+      <a class="btn" href="/api/export.csv">导出 CSV</a>
+      <button class="btn danger" onclick="resetAll()">清空全部记录</button>
+    </div>`;
+}
+async function loadStats() {
+  try {
+    const s = await api('/api/stats');
+    $('#view-stats').innerHTML = renderStats(s);
+  } catch (e) {
+    console.error(e);
+    $('#view-stats').innerHTML = `<div class="list"><div class="row"><span class="ch">统计加载失败：${esc(e.message || e)}</span></div></div>`;
+  }
+}
+async function resetAll() {
+  if (!confirm('确定清空全部练习记录？此操作不可恢复。')) return;
+  try { await api('/api/reset', { method: 'POST' }); } catch (e) { return toast('清空失败'); }
+  toast('已清空'); init();
+}
+
+$('#togChar').classList.toggle('on', showChar);
+$('#togSpeak').classList.toggle('on', autoSpeak);
+init();
+</script>
+</body>
+</html>

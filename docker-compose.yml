@@ -1,0 +1,18 @@
+services:
+  pinyin:
+    build: .
+    image: pinyin-practice:latest
+    container_name: pinyin-practice
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      - TZ=Asia/Shanghai
+      - DB_PATH=/data/pinyin.db
+    volumes:
+      - ./db:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/plan')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

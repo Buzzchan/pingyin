@@ -1,0 +1,14 @@
+# 运行数据（含孩子的练习记录），不要提交
+db/
+*.db
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 日志与系统文件
+*.log
+.DS_Store
+Thumbs.db
