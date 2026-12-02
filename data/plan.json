@@ -1,126 +1,126 @@
 {
-  "version": 2,
+  "version": 3,
   "seed": 2026,
   "days": [
     {
       "day": 1,
-      "title": "基线测试（40 题，可分两次做）",
-      "total": 40
+      "title": "基线测试（63 题，可分两三次做）",
+      "total": 63
     },
     {
       "day": 2,
-      "title": "混合 · ie · ye/yue",
+      "title": "重点 ie/üe · ye/yue/yuan",
       "total": 18
     },
     {
       "day": 3,
-      "title": "混合 · üe · yuan/yin",
+      "title": "重点 üe/er · yue/yuan/yin",
       "total": 18
     },
     {
       "day": 4,
-      "title": "混合 · er · yun/ying",
+      "title": "重点 er/ie · yuan/yin/yun",
       "total": 18
     },
     {
       "day": 5,
-      "title": "混合 · ie · ye/yue",
+      "title": "重点 ie/üe · yin/yun/ying",
       "total": 18
     },
     {
       "day": 6,
-      "title": "混合 · üe · yuan/yin",
+      "title": "重点 üe/er · yun/ying/ye",
       "total": 18
     },
     {
       "day": 7,
-      "title": "混合 · er · yun/ying",
+      "title": "重点 er/ie · ying/ye/yue",
       "total": 18
     },
     {
       "day": 8,
-      "title": "混合 · ie · ye/yue",
+      "title": "重点 ie/üe · ye/yue/yuan",
       "total": 18
     },
     {
       "day": 9,
-      "title": "混合 · üe · yuan/yin",
+      "title": "重点 üe/er · yue/yuan/yin",
       "total": 18
     },
     {
       "day": 10,
-      "title": "混合 · er · yun/ying",
+      "title": "重点 er/ie · yuan/yin/yun",
       "total": 18
     },
     {
       "day": 11,
-      "title": "混合 · ie · ye/yue",
+      "title": "重点 ie/üe · yin/yun/ying",
       "total": 18
     },
     {
       "day": 12,
-      "title": "混合 · üe · yuan/yin",
+      "title": "重点 üe/er · yun/ying/ye",
       "total": 18
     },
     {
       "day": 13,
-      "title": "混合 · er · yun/ying",
+      "title": "重点 er/ie · ying/ye/yue",
       "total": 18
     },
     {
       "day": 14,
-      "title": "混合 · ie · ye/yue",
+      "title": "重点 ie/üe · ye/yue/yuan",
       "total": 18
     },
     {
       "day": 15,
-      "title": "混合 · üe · yuan/yin",
+      "title": "重点 üe/er · yue/yuan/yin",
       "total": 18
     },
     {
       "day": 16,
-      "title": "混合 · er · yun/ying",
+      "title": "重点 er/ie · yuan/yin/yun",
       "total": 18
     },
     {
       "day": 17,
-      "title": "混合 · ie · ye/yue",
+      "title": "重点 ie/üe · yin/yun/ying",
       "total": 18
     },
     {
       "day": 18,
-      "title": "混合 · üe · yuan/yin",
+      "title": "重点 üe/er · yun/ying/ye",
       "total": 18
     },
     {
       "day": 19,
-      "title": "混合 · er · yun/ying",
+      "title": "重点 er/ie · ying/ye/yue",
       "total": 18
     },
     {
       "day": 20,
-      "title": "混合 · ie · ye/yue",
+      "title": "重点 ie/üe · ye/yue/yuan",
       "total": 18
     },
     {
       "day": 21,
-      "title": "混合 · üe · yuan/yin",
+      "title": "重点 üe/er · yue/yuan/yin",
       "total": 18
     },
     {
       "day": 22,
-      "title": "混合 · er · yun/ying",
+      "title": "重点 er/ie · yuan/yin/yun",
       "total": 18
     },
     {
       "day": 23,
-      "title": "混合 · ie · ye/yue",
+      "title": "重点 ie/üe · yin/yun/ying",
       "total": 18
     },
     {
       "day": 24,
       "title": "后测（与基线同题）",
-      "total": 40
+      "total": 63
     }
   ]
 }

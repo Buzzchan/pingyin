@@ -119,7 +119,6 @@ nav.tabbar button.active{color:var(--accent)}
     <div class="sub" id="sub">加载中…</div>
   </div>
   <div class="togs">
-    <button class="tog" id="togChar" onclick="toggleChar()" title="题卡上显示/隐藏汉字">汉字</button>
     <button class="tog" id="togSpeak" onclick="toggleSpeak()" title="答完后自动朗读正确读音">读音</button>
   </div>
 </header>
@@ -162,7 +161,6 @@ const LABELS = ['错', '想一会', '秒答'];
 const CLS = ['no', 'slow', 'ok'];
 const PAIRS = ['üan', 'in', 'ün', 'ing'];
 let plan = [], curDay = null, curTitle = '', items = [], idx = 0;
-let showChar = localStorage.getItem('py_showChar') === '1';
 let autoSpeak = localStorage.getItem('py_autoSpeak') !== '0';
 let voices = [], fbTimer = null, advancing = false;
 const TTS_OK = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
@@ -271,11 +269,8 @@ function renderCard() {
   if (!it) return showSummary();
   $('#card').className = 'card';
   $('#pinyin').textContent = it.pinyin;
-  const parts = [];
-  if (it.emoji) parts.push(it.emoji);
-  if (showChar && it.char) parts.push(`<b>${esc(it.char)}</b>`);
-  $('#hint').innerHTML = parts.join(' ');
-  $('#hint').style.visibility = parts.length ? 'visible' : 'hidden';
+  $('#hint').innerHTML = '';
+  $('#hint').style.visibility = 'hidden';
   $('#spk').hidden = !TTS_OK;
   $('#progress').textContent = `${idx + 1} / ${items.length}`;
   $('#bar').style.width = (idx / items.length * 100) + '%';
@@ -298,8 +293,7 @@ async function record(r) {
 function showFeedback(it, r) {
   $('#card').className = 'card fb-' + CLS[r];
   const label = r === 2 ? '✓ 秒答' : r === 1 ? '想一会' : '✗ 再读一次';
-  const word = it.kind === 'word' ? `${it.pinyin} · ${it.char}` : `${it.pinyin}（${it.speak}）`;
-  $('#hint').innerHTML = `<span class="fb-label">${label}</span><span class="fb-text">读作 ${esc(word)}</span>`;
+  $('#hint').innerHTML = `<span class="fb-label">${label}</span><span class="fb-text">读作 ${esc(it.pinyin)}（${esc(it.speak)}）</span>`;
   $('#hint').style.visibility = 'visible';
   $('#spk').hidden = true;
 }
@@ -307,12 +301,6 @@ function advance() {
   if (!advancing) return;
   advancing = false; clearTimeout(fbTimer);
   idx++; renderCard();
-}
-function toggleChar() {
-  showChar = !showChar;
-  localStorage.setItem('py_showChar', showChar ? '1' : '0');
-  $('#togChar').classList.toggle('on', showChar);
-  if (!advancing) renderCard();
 }
 function toggleSpeak() {
   autoSpeak = !autoSpeak;
@@ -333,8 +321,7 @@ function showSummary() {
     const note = l === 0
       ? `<input placeholder="读成 / 写成什么？（可选）" value="${esc(i.note)}" onchange="saveNote(${i.id}, this.value)">`
       : '';
-    const label = i.kind === 'word' ? `${esc(i.pinyin)} <span class="ch" style="margin-left:6px">${esc(i.char)}</span>` : esc(i.pinyin);
-    return `<div class="row"><span class="py">${label}</span><span class="sp"></span>${badge}${note}</div>`;
+    return `<div class="row"><span class="py">${esc(i.pinyin)}</span><span class="sp"></span>${badge}${note}</div>`;
   }).join('');
   $('#view-summary').innerHTML = `
     <h2>第${curDay}天 · ${esc(curTitle)} <span style="font-weight:400;color:var(--muted);font-size:14px">已完成</span></h2>
@@ -428,7 +415,7 @@ function renderStats(s) {
 
   const errors = s.groups.flatMap(g => g.errors.map(e => ({ ...e, group: g.group }))).sort((a, b) => a.day - b.day);
   const errRows = errors.length
-    ? errors.map(e => `<div class="row"><span class="py">${esc(e.pinyin)}</span><span class="ch">${esc(e.char)}</span><span class="sp"></span><span class="badge ${CLS[e.last]}">${e.last === 0 ? '仍错' : '已改对'}</span><span class="ch">第${e.day}天${e.note ? ' · ' + esc(e.note) : ''}</span></div>`).join('')
+    ? errors.map(e => `<div class="row"><span class="py">${esc(e.pinyin)}</span><span class="sp"></span><span class="badge ${CLS[e.last]}">${e.last === 0 ? '仍错' : '已改对'}</span><span class="ch">第${e.day}天${e.note ? ' · ' + esc(e.note) : ''}</span></div>`).join('')
     : '<div class="row"><span class="ch">还没有错题记录</span></div>';
 
   return `
@@ -469,7 +456,6 @@ async function resetAll() {
   toast('已清空'); init();
 }
 
-$('#togChar').classList.toggle('on', showChar);
 $('#togSpeak').classList.toggle('on', autoSpeak);
 init();
 </script>

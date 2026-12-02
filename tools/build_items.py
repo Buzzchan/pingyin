@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 """
-生成 data/items.json 与 data/plan.json（24 天全量巩固计划）。
+生成 data/items.json 与 data/plan.json（24 天全量巩固计划，只练 63 个基础拼音，不含拼读词）。
 
 规则：
-- 第 1 天基线：24 个韵母 + 16 个整体认读音节，共 40 题（可分两次做）
-- 第 2–23 天：每天 15 题，固定配比
-    1 个弱点韵母（ie/üe/er 轮转）
-    2 个弱点整体认读音节（ye/yue/yuan/yin/yun/ying 轮转）
-    3 个轮转韵母、3 个轮转声母、2 个轮转整体认读音节（按顺序轮转，覆盖全部）
-    3 个弱点词 + 4 个轮转词
+- 第 1 天基线：23 个声母 + 24 个韵母 + 16 个整体认读音节，共 63 题（可分两三次做，自动从没答的题继续）
+- 第 2–23 天：每天 18 题，固定配比
+    2 个重点韵母（ie / üe / er 轮转）
+    3 个重点整体认读音节（ye / yue / yuan / yin / yun / ying 轮转）
+    3 个读音弱点（f d t n l r c a e ei er ong ri ci 轮转，当天已出现的跳过）
+    3 个轮转韵母 + 4 个轮转声母 + 3 个轮转整体认读音节（按顺序轮转，跳过当天已出现的）
 - 第 24 天后测：与基线同题同序
 
 运行：python tools/build_items.py
 """
 import json
 import random
+from collections import Counter
 from pathlib import Path
 
 SEED = 2026
@@ -22,15 +23,18 @@ HERE = Path(__file__).resolve().parent.parent
 OUT_ITEMS = HERE / "data" / "items.json"
 OUT_PLAN = HERE / "data" / "plan.json"
 
-FINALS = ['a', 'o', 'e', 'i', 'u', 'ü', 'ai', 'ei', 'ui', 'ao', 'ou', 'iu', 'ie', 'üe', 'er',
-          'an', 'en', 'in', 'un', 'ün', 'ang', 'eng', 'ing', 'ong']
 INITIALS = ['b', 'p', 'm', 'f', 'd', 't', 'n', 'l', 'g', 'k', 'h', 'j', 'q', 'x',
             'zh', 'ch', 'sh', 'r', 'z', 'c', 's', 'y', 'w']
+FINALS = ['a', 'o', 'e', 'i', 'u', 'ü', 'ai', 'ei', 'ui', 'ao', 'ou', 'iu', 'ie', 'üe', 'er',
+          'an', 'en', 'in', 'un', 'ün', 'ang', 'eng', 'ing', 'ong']
 WHOLE = ['zhi', 'chi', 'shi', 'ri', 'zi', 'ci', 'si', 'yi', 'wu', 'yu', 'ye', 'yue', 'yuan', 'yin', 'yun', 'ying']
-WEAK_F = ['ie', 'üe', 'er']
-WEAK_W = ['ye', 'yue', 'yuan', 'yin', 'yun', 'ying']
+assert len(INITIALS) == 23 and len(FINALS) == 24 and len(WHOLE) == 16
 
-# 基础音节的朗读用字（呼读音近似，交给设备中文语音朗读）
+WEAK_F = ['ie', 'üe', 'er']                       # 记不太清的重点韵母
+WEAK_W = ['ye', 'yue', 'yuan', 'yin', 'yun', 'ying']   # 记不太清的重点整体认读音节
+WEAK_PRON = ['f', 'd', 't', 'n', 'l', 'r', 'c', 'a', 'e', 'ei', 'er', 'ong', 'ri', 'ci']  # 读音不准的
+
+# 基础音节的朗读用字（没有读音文件时的兜底，交给设备中文语音）
 SPEAK_BASE = {
     'a': '阿', 'o': '喔', 'e': '鹅', 'i': '衣', 'u': '乌', 'ü': '迂',
     'ai': '哀', 'ei': '诶', 'ui': '威', 'ao': '凹', 'ou': '欧', 'iu': '优',
@@ -43,71 +47,13 @@ SPEAK_BASE = {
     'yi': '衣', 'wu': '屋', 'yu': '迂', 'ye': '耶', 'yue': '约', 'yuan': '渊',
     'yin': '因', 'yun': '晕', 'ying': '鹰',
 }
-
-# 拼读词：(拼音, 汉字, emoji, 韵母, 声母)。整体认读音节的字会自动归到对应音节分组。
-WORDS = [
-    ('bà', '爸', '👨', 'a', 'b'), ('mā', '妈', '👩', 'a', 'm'), ('dà', '大', '', 'a', 'd'),
-    ('bō', '波', '🌊', 'o', 'b'), ('mò', '墨', '🖋️', 'o', 'm'),
-    ('é', '鹅', '🦢', 'e', ''), ('chē', '车', '🚗', 'e', 'ch'), ('hē', '喝', '🥤', 'e', 'h'),
-    ('mǐ', '米', '🌾', 'i', 'm'), ('jī', '机', '🤖', 'i', 'j'),
-    ('shū', '书', '📖', 'u', 'sh'), ('mù', '木', '🪵', 'u', 'm'), ('tù', '兔', '🐰', 'u', 't'),
-    ('nǚ', '女', '👧', 'ü', 'n'), ('lǜ', '绿', '🟢', 'ü', 'l'),
-    ('bái', '白', '⚪', 'ai', 'b'), ('hǎi', '海', '🌊', 'ai', 'h'), ('pāi', '拍', '👏', 'ai', 'p'),
-    ('fēi', '飞', '✈️', 'ei', 'f'), ('měi', '美', '🌸', 'ei', 'm'), ('gěi', '给', '🎁', 'ei', 'g'),
-    ('shuǐ', '水', '💧', 'ui', 'sh'), ('guī', '龟', '🐢', 'ui', 'g'), ('huí', '回', '🔙', 'ui', 'h'),
-    ('māo', '猫', '🐱', 'ao', 'm'), ('bāo', '包', '🎒', 'ao', 'b'), ('gāo', '高', '📈', 'ao', 'g'), ('cǎo', '草', '🌿', 'ao', 'c'),
-    ('gǒu', '狗', '🐶', 'ou', 'g'), ('dòu', '豆', '🫘', 'ou', 'd'), ('zǒu', '走', '🚶', 'ou', 'z'),
-    ('niú', '牛', '🐮', 'iu', 'n'), ('qiú', '球', '⚽', 'iu', 'q'), ('liù', '六', '6️⃣', 'iu', 'l'),
-    ('jiě', '姐', '👩', 'ie', 'j'), ('xiě', '写', '✍️', 'ie', 'x'), ('xié', '鞋', '👟', 'ie', 'x'), ('dié', '蝶', '🦋', 'ie', 'd'),
-    ('xuě', '雪', '❄️', 'üe', 'x'), ('xué', '学', '📚', 'üe', 'x'), ('jué', '觉', '😴', 'üe', 'j'), ('quē', '缺', '🧩', 'üe', 'q'),
-    ('ér', '儿', '👶', 'er', ''), ('ěr', '耳', '👂', 'er', ''), ('èr', '二', '2️⃣', 'er', ''),
-    ('shān', '山', '⛰️', 'an', 'sh'), ('lán', '蓝', '🔵', 'an', 'l'), ('sān', '三', '3️⃣', 'an', 's'),
-    ('mén', '门', '🚪', 'en', 'm'), ('běn', '本', '📓', 'en', 'b'), ('fēn', '分', '➗', 'en', 'f'), ('wén', '文', '📄', 'en', 'w'),
-    ('xīn', '心', '❤️', 'in', 'x'), ('lín', '林', '🌲', 'in', 'l'), ('pīn', '拼', '🧩', 'in', 'p'),
-    ('cūn', '村', '🏘️', 'un', 'c'), ('chūn', '春', '🌸', 'un', 'ch'), ('lún', '轮', '🛞', 'un', 'l'),
-    ('jūn', '军', '🪖', 'ün', 'j'), ('qún', '群', '👥', 'ün', 'q'), ('xún', '寻', '🔍', 'ün', 'x'),
-    ('táng', '糖', '🍬', 'ang', 't'), ('fáng', '房', '🏠', 'ang', 'f'), ('yáng', '羊', '🐑', 'ang', 'y'),
-    ('dēng', '灯', '💡', 'eng', 'd'), ('fēng', '风', '🌬️', 'eng', 'f'),
-    ('xīng', '星', '⭐', 'ing', 'x'), ('bīng', '冰', '🧊', 'ing', 'b'), ('míng', '明', '☀️', 'ing', 'm'),
-    ('hóng', '红', '🔴', 'ong', 'h'), ('lóng', '龙', '🐉', 'ong', 'l'), ('zhōng', '中', '🇨🇳', 'ong', 'zh'),
-    ('huā', '花', '🌸', 'ua', 'h'), ('guā', '瓜', '🍉', 'ua', 'g'), ('huà', '画', '🖼️', 'ua', 'h'),
-    ('huǒ', '火', '🔥', 'uo', 'h'), ('guǒ', '果', '🍎', 'uo', 'g'), ('zuò', '坐', '🪑', 'uo', 'z'),
-    ('niǎo', '鸟', '🐦', 'iao', 'n'), ('qiáo', '桥', '🌉', 'iao', 'q'), ('xiào', '笑', '😄', 'iao', 'x'),
-    ('tiān', '天', '🌤️', 'ian', 't'), ('miàn', '面', '🍜', 'ian', 'm'), ('diǎn', '点', '👉', 'ian', 'd'),
-    ('xiāng', '香', '🌼', 'iang', 'x'), ('qiáng', '墙', '🧱', 'iang', 'q'),
-    ('guāng', '光', '✨', 'uang', 'g'), ('huáng', '黄', '💛', 'uang', 'h'), ('chuáng', '床', '🛏️', 'uang', 'ch'),
-    ('xióng', '熊', '🐻', 'iong', 'x'),
-    ('kuài', '块', '🧱', 'uai', 'k'), ('guài', '怪', '👾', 'uai', 'g'),
-    ('quán', '全', '✅', 'üan', 'q'), ('quán', '泉', '⛲', 'üan', 'q'), ('juǎn', '卷', '🧻', 'üan', 'j'),
-    # 整体认读音节的字（分组自动归到 ye / yue / yuan / yin / yun / ying / yi / wu / yu 等）
-    ('yé', '爷', '👴', 'ie', 'y'), ('yè', '叶', '🍃', 'ie', 'y'), ('yè', '夜', '🌙', 'ie', 'y'), ('yě', '也', '', 'ie', 'y'),
-    ('yuè', '月', '🌕', 'üe', 'y'), ('yuē', '约', '🤝', 'üe', 'y'), ('yuè', '阅', '📖', 'üe', 'y'), ('yuè', '越', '🏃', 'üe', 'y'),
-    ('yuán', '圆', '⭕', 'üan', 'y'), ('yuán', '园', '🌳', 'üan', 'y'), ('yuǎn', '远', '🏔️', 'üan', 'y'), ('yuán', '元', '💴', 'üan', 'y'),
-    ('yīn', '音', '🎵', 'in', 'y'), ('yīn', '阴', '☁️', 'in', 'y'), ('yín', '银', '🥈', 'in', 'y'), ('yìn', '印', '🖨️', 'in', 'y'),
-    ('yún', '云', '☁️', 'ün', 'y'), ('yùn', '运', '🚚', 'ün', 'y'),
-    ('yīng', '鹰', '🦅', 'ing', 'y'), ('yíng', '蝇', '🪰', 'ing', 'y'), ('yǐng', '影', '🌑', 'ing', 'y'),
-    ('yìng', '硬', '🪨', 'ing', 'y'), ('yíng', '赢', '🏆', 'ing', 'y'),
-    ('yī', '衣', '👕', 'i', 'y'), ('wǔ', '五', '5️⃣', 'u', 'w'), ('yú', '鱼', '🐟', 'ü', 'y'),
-    ('zhī', '知', '🧠', 'i', 'zh'), ('chī', '吃', '🍚', 'i', 'ch'), ('shī', '诗', '📜', 'i', 'sh'), ('rì', '日', '☀️', 'i', 'r'),
-    ('zì', '字', '🔤', 'i', 'z'), ('cí', '词', '📝', 'i', 'c'), ('sī', '思', '💭', 'i', 's'), ('shì', '是', '✅', 'i', 'sh'), ('sì', '四', '4️⃣', 'i', 's'),
-]
-
-TONE_TABLE = str.maketrans('āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜńňǹ', 'aaaaeeeeiiiioooouuuuüüüünnn')
+assert all(x in SPEAK_BASE for x in INITIALS + FINALS + WHOLE)
 
 
-def strip_tone(p):
-    return p.translate(TONE_TABLE)
-
-
-def group_of(pinyin, final):
-    base = strip_tone(pinyin)
-    return base if base in WHOLE else final
-
-
-def rotate(seq, exclude, n, k, offset):
-    """从 seq 中按 offset 取 n 个，跳过 exclude 里的项。"""
+def rotate(seq, exclude, n, offset):
+    """从 seq 的 offset 位置起依次取 n 个，跳过 exclude 里的项。"""
     out, i, L = [], 0, len(seq)
-    while len(out) < n and i < 2 * L:
+    while len(out) < n and i < L:
         v = seq[(offset + i) % L]
         if v not in exclude:
             out.append(v)
@@ -115,42 +61,37 @@ def rotate(seq, exclude, n, k, offset):
     return out
 
 
+def base(py):
+    return {'pinyin': py, 'group': py, 'kind': 'base', 'speak': SPEAK_BASE[py]}
+
+
 def build():
-    all_words = [
-        {'pinyin': p, 'char': c, 'emoji': e, 'final': f, 'init': ini, 'group': group_of(p, f), 'kind': 'word', 'speak': c}
-        for p, c, e, f, ini in WORDS
-    ]
-    weak_words = [w for w in all_words if w['group'] in WEAK_W or w['final'] in WEAK_F]
-    general_words = [w for w in all_words if w not in weak_words]
+    days, titles = {}, {}
 
-    def base(py):
-        return {'pinyin': py, 'char': '', 'emoji': '', 'final': '', 'init': '', 'group': py, 'kind': 'base', 'speak': SPEAK_BASE[py]}
+    # 第 1 天：基线，全部 63 个，固定顺序
+    baseline = INITIALS + FINALS + WHOLE
+    days[1] = [base(x) for x in baseline]
+    titles[1] = '基线测试（63 题，可分两三次做）'
 
-    days = {}
-    titles = {}
-
-    # 第 1 天：基线
-    days[1] = [base(f) for f in FINALS] + [base(w) for w in WHOLE]
-    titles[1] = '基线测试（40 题，可分两次做）'
-
-    # 第 2–23 天：混合
+    # 第 2–23 天：每天 18 题
     for d in range(2, 24):
         k = d - 2
-        wf = WEAK_F[k % 3]
-        ww = [WEAK_W[(2 * k) % 6], WEAK_W[(2 * k + 1) % 6]]
-        rot_f = rotate(FINALS, WEAK_F, 3, k, 3 * k)
-        rot_i = [INITIALS[(3 * k + i) % len(INITIALS)] for i in range(3)]
-        rot_w = rotate(WHOLE, WEAK_W, 2, k, 2 * k)
-        day_words = [weak_words[(3 * k + i) % len(weak_words)] for i in range(3)]
-        day_words += [general_words[(4 * k + i) % len(general_words)] for i in range(4)]
-        day = [base(wf)] + [base(w) for w in ww] + [base(f) for f in rot_f] \
-            + [base(i) for i in rot_i] + [base(w) for w in rot_w] + day_words
+        wf = rotate(WEAK_F, [], 2, k)
+        ww = rotate(WEAK_W, [], 3, k)
+        chosen = wf + ww
+        wp = rotate(WEAK_PRON, chosen, 3, k)
+        chosen += wp
+        rot_f = rotate([f for f in FINALS if f not in WEAK_F], chosen, 3, 3 * k)
+        rot_i = rotate(INITIALS, chosen, 4, 4 * k)
+        rot_w = rotate([w for w in WHOLE if w not in WEAK_W], chosen, 3, 3 * k)
+        day = chosen + rot_f + rot_i + rot_w
+        assert len(day) == 18 and len(set(day)) == 18, (d, day)
         random.Random(SEED + d).shuffle(day)
-        days[d] = day
-        titles[d] = f"混合 · {wf} · {'/'.join(ww)}"
+        days[d] = [base(x) for x in day]
+        titles[d] = f"重点 {'/'.join(wf)} · {'/'.join(ww)}"
 
-    # 第 24 天：后测，同基线同序
-    days[24] = [base(f) for f in FINALS] + [base(w) for w in WHOLE]
+    # 第 24 天：后测，与基线同题同序
+    days[24] = [base(x) for x in baseline]
     titles[24] = '后测（与基线同题）'
 
     items, next_id = [], 1
@@ -159,19 +100,24 @@ def build():
         for order, it in enumerate(days[d], start=1):
             items.append({
                 'id': next_id, 'day': d, 'order': order, 'phase': phase,
-                'pinyin': it['pinyin'], 'char': it['char'], 'emoji': it['emoji'],
-                'group': it['group'], 'kind': it['kind'], 'speak': it['speak'],
-                'final': it['final'], 'init': it['init'],
+                'pinyin': it['pinyin'], 'char': '', 'emoji': '',
+                'group': it['group'], 'kind': 'base', 'speak': it['speak'],
+                'final': '', 'init': '',
             })
             next_id += 1
 
     OUT_ITEMS.parent.mkdir(parents=True, exist_ok=True)
     OUT_ITEMS.write_text(json.dumps(items, ensure_ascii=False, indent=0), encoding='utf-8')
     OUT_PLAN.write_text(json.dumps({
-        'version': 2, 'seed': SEED,
+        'version': 3, 'seed': SEED,
         'days': [{'day': d, 'title': titles[d], 'total': len(days[d])} for d in sorted(days)],
     }, ensure_ascii=False, indent=2), encoding='utf-8')
-    print(f'写出 {len(items)} 题，{len(days)} 天；单词 {len(all_words)} 个（弱点词 {len(weak_words)}）')
+
+    cnt = Counter(x['pinyin'] for d in range(2, 24) for x in days[d])
+    lo, hi = min(cnt.values()), max(cnt.values())
+    missing = [x for x in baseline if x not in cnt]
+    print(f'写出 {len(items)} 题，{len(days)} 天；第 2–23 天每个拼音出现 {lo}–{hi} 次'
+          f'（{len(cnt)}/63 覆盖{"，缺：" + " ".join(missing) if missing else ""}）')
 
 
 if __name__ == '__main__':
