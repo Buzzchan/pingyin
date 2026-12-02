@@ -1,0 +1,7 @@
+.git
+.gitignore
+db/
+__pycache__/
+*.pyc
+*.md
+.vscode/
